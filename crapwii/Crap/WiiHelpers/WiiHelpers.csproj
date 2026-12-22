@@ -45,6 +45,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Brlyt.cs" />
+    <Compile Include="ChannelIcon.cs" />
     <Compile Include="ContentMap.cs" />
     <Compile Include="NAND.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
