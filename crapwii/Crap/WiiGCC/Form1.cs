@@ -1250,7 +1250,7 @@ namespace WiiGSC
                         MessageBox.Show(this.interfaceLang.Translate("INVALIDBANNERDISCID"), this.interfaceLang.Translate("ERROR"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
                         return false;
                     }
-                    if (this.blockedGamesManager.IsGameBlocked(discId) != null)
+                    if (this.isGameBlocked(discId, bannerFile))
                     {
                         MessageBox.Show(this.interfaceLang.Translate("BLOCKEDGAMEERROR"), this.interfaceLang.Translate("ERROR"), MessageBoxButtons.OK, MessageBoxIcon.Hand);
                         return false;
@@ -1655,7 +1655,7 @@ namespace WiiGSC
                             failed++;
                             Thread.Sleep(50);
                         }
-                        else if (this.blockedGamesManager.IsGameBlocked(selectedDiscId) != null)
+                        else if (this.isGameBlocked(selectedDiscId, bannerFilename))
                         {
                             p.updater.BeginInvoke(isFinal, i, 4, " " + this.interfaceLang.Translate("BLOCKEDGAMEERROR"), null, null);
                             failed++;
@@ -1829,8 +1829,17 @@ namespace WiiGSC
             }
             titleIdN = WadInfo.GetFullTitleID(File.ReadAllBytes(tmdPath), 1);
             destFilename = this.baseDirectory + @"\Temp\00000000.app";
-            File.Copy(bannerFilename, destFilename, true);
-            File.Copy(bannerFilename, (this.appDomain.BaseDirectory + @"\Temp\") + titleIdN + ".trailer", true);
+            try
+            {
+                //An icon that is too complex would brick the Wii Menu
+                byte[] banner = ChannelIcon.MakeSafe(File.ReadAllBytes(bannerFilename));
+                File.WriteAllBytes(destFilename, banner);
+                File.WriteAllBytes((this.appDomain.BaseDirectory + @"\Temp\") + titleIdN + ".trailer", banner);
+            }
+            catch (Exception ex)
+            {
+                return (this.interfaceLang.Translate("WADPACKFAIL") + " : " + ex.Message);
+            }
             bootDol = this.baseDirectory + @"\Loaders\" + this.lblDolFilename.Text;
 
             NandLoader nandLoader = loaderHelper.NandLoadersDict[selectedNandLoader];
@@ -2025,6 +2034,23 @@ namespace WiiGSC
                 return null;
             }
             return (this.interfaceLang.Translate("WADPACKFAIL") + " : " + error);
+        }
+
+        /// <summary>
+        /// Games on the block list are allowed if their icon is what bricks the Wii Menu and PackWad can repair it
+        /// </summary>
+        private bool isGameBlocked(string discId, string bannerFile)
+        {
+            if (this.blockedGamesManager.IsGameBlocked(discId) == null) return false;
+            try
+            {
+                byte[] banner = File.ReadAllBytes(bannerFile);
+                return ChannelIcon.FitsWiiMenu(banner) || !ChannelIcon.FitsWiiMenu(ChannelIcon.MakeSafe(banner));
+            }
+            catch (Exception)
+            {
+                return true;
+            }
         }
 
         private BlockedGamesManager.BlockedGameType ParseBlockedGameType(string value)
